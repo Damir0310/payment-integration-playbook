@@ -1,0 +1,125 @@
+openapi: 3.0.3
+info:
+  title: PayBridge Example Payments API
+  version: 1.0.0
+  description: Fictional contract for documentation and testing.
+servers:
+  - url: https://sandbox.paybridge.example/v1
+paths:
+  /payments:
+    post:
+      summary: Create a payment
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreatePayment'}
+      responses:
+        '201':
+          description: Payment created
+          content: {application/json: {schema: {$ref: '#/components/schemas/Payment'}}}
+        '400': {$ref: '#/components/responses/Error'}
+  /payments/{payment_id}:
+    get:
+      summary: Get payment status
+      parameters: [{$ref: '#/components/parameters/PaymentId'}]
+      responses:
+        '200':
+          description: Payment found
+          content: {application/json: {schema: {$ref: '#/components/schemas/Payment'}}}
+        '404': {$ref: '#/components/responses/Error'}
+  /payments/{payment_id}/cancel:
+    post:
+      summary: Cancel a payment
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Payment cancelled
+          content: {application/json: {schema: {$ref: '#/components/schemas/Payment'}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /refunds:
+    post:
+      summary: Create a refund
+      parameters: [{$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateRefund'}
+      responses:
+        '201':
+          description: Refund created
+          content: {application/json: {schema: {$ref: '#/components/schemas/Refund'}}}
+        '409': {$ref: '#/components/responses/Error'}
+  /refunds/{refund_id}:
+    get:
+      summary: Get refund status
+      parameters:
+        - name: refund_id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Refund found
+          content: {application/json: {schema: {$ref: '#/components/schemas/Refund'}}}
+        '404': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer}
+  parameters:
+    PaymentId: {name: payment_id, in: path, required: true, schema: {type: string}}
+    IdempotencyKey: {name: Idempotency-Key, in: header, required: true, schema: {type: string, maxLength: 128}}
+  schemas:
+    CreatePayment:
+      type: object
+      required: [merchant_order_id, amount, currency, return_url]
+      properties:
+        merchant_order_id: {type: string}
+        amount: {type: integer, minimum: 1}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        return_url: {type: string, format: uri}
+    Payment:
+      type: object
+      required: [payment_id, status, amount, currency]
+      properties:
+        payment_id: {type: string}
+        status: {type: string, enum: [created, pending, requires_action, processing, succeeded, failed, cancelled]}
+        amount: {type: integer}
+        currency: {type: string}
+    CreateRefund:
+      type: object
+      required: [payment_id, amount, currency, reason, merchant_refund_id]
+      properties:
+        payment_id: {type: string}
+        amount: {type: integer, minimum: 1}
+        currency: {type: string}
+        reason: {type: string}
+        merchant_refund_id: {type: string}
+    Refund:
+      type: object
+      required: [refund_id, payment_id, amount, currency, status]
+      properties:
+        refund_id: {type: string}
+        payment_id: {type: string}
+        amount: {type: integer}
+        currency: {type: string}
+        status: {type: string, enum: [created, pending, succeeded, failed, cancelled]}
+    Error:
+      type: object
+      required: [code, message, correlation_id]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        correlation_id: {type: string}
+  responses:
+    Error:
+      description: Error response
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+security:
+  - bearerAuth: []
+
